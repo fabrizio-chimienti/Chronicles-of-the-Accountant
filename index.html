@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chronicles of the Accountant: Definitive Edition</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap');
+
+        :root {
+            --bg-color: #0f0f1b;
+            --panel-bg: #1a1a2e;
+            --primary: #e94560;
+            --secondary: #4ecca3;
+            --gold: #f1c40f;
+            --text-main: #e0e0e0;
+            --border-rpg: 4px solid #fff;
+        }
+
+        body {
+            background-color: var(--bg-color); color: var(--text-main); font-family: 'VT323', monospace;
+            margin: 0; display: flex; justify-content: center; align-items: flex-start;
+            min-height: 100vh; overflow-y: auto; padding: 20px; box-sizing: border-box;
+        }
+
+        #game-window {
+            background: var(--panel-bg); width: 100%; max-width: 800px;
+            border: var(--border-rpg); border-radius: 10px;
+            box-shadow: 0 0 20px rgba(78, 204, 163, 0.2);
+            display: flex; flex-direction: column; overflow: hidden; position: relative;
+        }
+
+        #rpg-header {
+            background: #111; padding: 10px 20px; border-bottom: var(--border-rpg);
+            display: flex; justify-content: space-between; align-items: center; font-size: 1.5rem;
+        }
+        .hp-bar { color: #ff4757; }
+        .coins-bar { color: var(--gold); }
+
+        #dialogue-box {
+            background: #000; border-bottom: var(--border-rpg); padding: 15px;
+            min-height: 80px; font-size: 1.4rem; color: var(--secondary); line-height: 1.2;
+        }
+
+        .screen { padding: 20px; display: none; flex-direction: column; align-items: center; }
+        .screen.active { display: flex; animation: fadeIn 0.5s ease; }
+
+        h1, h2 { font-family: 'Press Start 2P', cursive; text-align: center; line-height: 1.5; }
+        h1 { font-size: 1.5rem; color: var(--primary); margin-bottom: 20px; }
+        h2 { font-size: 1.2rem; color: var(--gold); }
+
+        .btn {
+            background: #111; color: var(--text-main); font-family: 'Press Start 2P', cursive;
+            font-size: 1rem; padding: 15px 20px; border: 2px solid var(--text-main);
+            border-radius: 5px; cursor: pointer; transition: all 0.2s; margin-top: 15px; width: 100%; max-width: 400px;
+        }
+        .btn:hover { background: var(--text-main); color: #000; transform: scale(1.02); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        /* Magazzino */
+        #shelf {
+            display: flex; flex-wrap: wrap; gap: 15px; justify-content: center;
+            background: rgba(255,255,255,0.05); padding: 20px; border-radius: 10px; width: 100%; margin-top: 10px;
+        }
+        .box {
+            width: 70px; height: 70px; border: 2px solid #fff;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            font-size: 1.2rem; font-family: 'Press Start 2P', cursive; cursor: pointer; background: #2c3e50;
+        }
+        .box:hover { transform: translateY(-5px); border-color: var(--secondary); }
+        .box.old { border-color: #8e44ad; } .box.new { border-color: #3498db; }
+        .box.sold { transform: scale(0); opacity: 0; pointer-events: none; }
+        .box.destroyed { background: #555; border-color: #333; opacity: 0.5; pointer-events: none; }
+        .box-label { font-size: 0.6rem; margin-top: 5px; }
+
+        /* Partita Doppia */
+        .pd-arena { width: 100%; display: flex; flex-direction: column; gap: 15px; margin-top: 10px; }
+        .pd-columns { display: flex; gap: 10px; width: 100%; }
+        .pd-col { flex: 1; border: 2px dashed #555; padding: 10px; min-height: 150px; display: flex; flex-direction: column; gap: 5px; }
+        .pd-title { font-size: 1.2rem; text-align: center; border-bottom: 2px solid #555; margin-bottom: 10px; font-family: 'Press Start 2P', cursive; }
+        .dare-title { color: var(--primary); } .avere-title { color: var(--secondary); }
+        
+        .account-btn {
+            background: #222; border: 1px solid #fff; padding: 10px; font-size: 1.2rem;
+            cursor: pointer; text-align: center; transition: 0.2s;
+        }
+        .account-btn.selected { background: var(--gold); color: #000; border-color: #000; font-weight: bold; }
+
+        /* Shop */
+        .shop-item {
+            border: 2px solid var(--gold); padding: 15px; margin: 10px 0; width: 100%; max-width: 400px;
+            display: flex; justify-content: space-between; align-items: center; border-radius: 10px;
+        }
+
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 25%, 75% { transform: translateX(-10px); border-color: red; } 50% { transform: translateX(10px); } }
+        .shake { animation: shake 0.4s; }
+        .damage-text { color: var(--primary); font-weight: bold; }
+        .event-text { color: #ff9f43; font-family: 'Press Start 2P', cursive; font-size: 0.8rem; margin-bottom: 10px; display: inline-block; line-height: 1.4;}
+    </style>
+</head>
+<body>
+
+    <div id="game-window">
+        <div id="rpg-header">
+            <div class="hp-bar" id="hp-display">HP: ❤️❤️❤️</div>
+            <div id="level-display" style="color: #fff;">LVL: 0</div>
+            <div class="coins-bar" id="coins-display">🪙 0</div>
+        </div>
+
+        <div id="dialogue-box">Benvenuto nella Gilda dei Ragionieri...</div>
+
+        <div id="screen-start" class="screen active">
+            <h1>Chronicles of the<br>Accountant</h1>
+            <button class="btn" onclick="startGame()">NUOVA PARTITA</button>
+        </div>
+
+        <div id="screen-shop" class="screen">
+            <h2>Bottega del Mercante</h2>
+            <div class="shop-item">
+                <div>❤️ Pozione HP <br><span style="font-size: 1rem;">Recupera 1 Vita</span></div>
+                <button class="btn" style="width: auto; margin:0;" onclick="buyItem('hp', 20)">20 🪙</button>
+            </div>
+            <div class="shop-item">
+                <div>🛡️ Caffè del Ragioniere <br><span style="font-size: 1rem;">Para 1 Errore</span></div>
+                <button class="btn" style="width: auto; margin:0;" onclick="buyItem('shield', 40)">40 🪙</button>
+            </div>
+            <button class="btn" style="border-color: var(--secondary);" onclick="loadCurrentLevel()">AVANZA AL LIVELLO</button>
+        </div>
+
+        <div id="screen-magazzino" class="screen">
+            <h2 id="mag-title">Missione</h2>
+            <div id="shelf"></div>
+        </div>
+
+        <div id="screen-boss" class="screen">
+            <h2 id="boss-title">Battaglia P.D.</h2>
+            <div class="pd-arena">
+                <div class="pd-columns">
+                    <div class="pd-col" id="col-dare" onclick="placeAccount('dare')">
+                        <div class="pd-title dare-title">DARE</div>
+                    </div>
+                    <div class="pd-col" id="col-avere" onclick="placeAccount('avere')">
+                        <div class="pd-title avere-title">AVERE</div>
+                    </div>
+                </div>
+                <div id="account-pool" style="display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin-top:15px;"></div>
+                <button class="btn" style="border-color: var(--primary); color: var(--primary);" onclick="checkBoss()">REGISTRA FATTURA</button>
+                <button class="btn" style="border-color: #555; color: #aaa;" onclick="resetPD()">SVUOTA TABELLA</button>
+            </div>
+        </div>
+
+        <div id="screen-end" class="screen">
+            <h1 id="end-title">Game Over</h1>
+            <button class="btn" onclick="location.reload()">RIGIOCA</button>
+        </div>
+    </div>
+
+    <script>
+        // --- SISTEMA DATI: LIVELLI E BOSS ---
+        const gameData = [
+            { type: 'magazzino', method: 'FIFO', target: 2, dialogue: "I Goblin vogliono merce vecchia. FIFO! Vendi le 2 scatole più antiche.", boxes: [{c:'old', p:'10€', v:1},{c:'old', p:'10€', v:1},{c:'new', p:'20€', v:2},{c:'new', p:'20€', v:2}] },
+            { type: 'magazzino', method: 'LIFO', target: 3, dialogue: "Inflazione! Usa il LIFO per pagare meno tasse. Vendi le 3 scatole più nuove.", boxes: [{c:'old', p:'5€', v:1},{c:'new', p:'50€', v:2},{c:'new', p:'50€', v:2},{c:'new', p:'50€', v:2}] },
+            { type: 'boss', title: 'BOSS 1: Il Reso', dialogue: "Hai reso merci fallate al fornitore per 500€ + IVA 22% (110€). Ricevi la Nota di Credito. Registrala!", pool: [ {n: 'Resi su acquisti', v: 500}, {n: 'Iva ns/debito', v: 110}, {n: 'Debiti v/fornitori', v: 610}, {n: 'Merci c/acquisti', v: 500} ], solDare: ['Debiti v/fornitori'], solAvere: ['Resi su acquisti', 'Iva ns/debito'] },
+            { type: 'magazzino', method: 'FIFO', target: 3, dialogue: "Svuota il magazzino in fretta. FIFO! Vendi 3 scatole antiche.", boxes: [{c:'old', p:'10€', v:1},{c:'old', p:'10€', v:1},{c:'old', p:'10€', v:1},{c:'new', p:'20€', v:2}] },
+            { type: 'boss', title: 'BOSS 2: L\'Avvocato', dialogue: "Pagamento parcella avvocato. Totale debito 1268€. Paghi con banca trattenendo Ritenuta d'Acconto del 20% sull'onorario (200€).", pool: [ {n: 'Debiti v/fornitori', v: 1268}, {n: 'Banca c/c', v: 1068}, {n: 'Erario c/ritenute', v: 200}, {n: 'Iva ns/credito', v: 200} ], solDare: ['Debiti v/fornitori'], solAvere: ['Banca c/c', 'Erario c/ritenute'] },
+            { type: 'boss', title: 'BOSS 3: Il Mercante Usato', dialogue: "Vendi un furgone (Costo Storico 10.000, Fondo Amm.to 8.000). Prezzo di vendita 3.000 + IVA (660). Trova la Plusvalenza e chiudi il fondo!", pool: [ {n: 'Crediti v/clienti', v: 3660}, {n: 'Fondo Amm.to', v: 8000}, {n: 'Automezzi', v: 10000}, {n: 'Iva ns/debito', v: 660}, {n: 'Plusvalenze', v: 1000}, {n: 'Minusvalenze', v: 1000} ], solDare: ['Crediti v/clienti', 'Fondo Amm.to'], solAvere: ['Automezzi', 'Iva ns/debito', 'Plusvalenze'] },
+            { type: 'boss', title: 'BOSS 4: L\'Esattore', dialogue: "Fine mese! IVA a debito 5000€, IVA a credito 3000€. Fai il giroconto per determinare l'IVA da versare all'Erario.", pool: [ {n: 'Iva ns/debito', v: 5000}, {n: 'Iva ns/credito', v: 3000}, {n: 'Erario c/IVA', v: 2000}, {n: 'Banca c/c', v: 2000} ], solDare: ['Iva ns/debito'], solAvere: ['Iva ns/credito', 'Erario c/IVA'] },
+            { type: 'boss', title: 'BOSS FINALE: Capodanno', dialogue: "31 Dicembre. Scrittura di assestamento! Manca la registrazione di interessi passivi posticipati su mutuo per 400€ maturati quest'anno.", pool: [ {n: 'Interessi passivi', v: 400}, {n: 'Ratei passivi', v: 400}, {n: 'Banca c/c', v: 400}, {n: 'Risconti passivi', v: 400} ], solDare: ['Interessi passivi'], solAvere: ['Ratei passivi'] }
+        ];
+
+        let hp = 3; let coins = 0; let shield = false;
+        let currentLevelIdx = 0; let currentLevelData = null;
+        let targetToSell = 0; let currentMethod = "";
+        let selectedAccount = null; let pdRegistro = { dare: [], avere: [] };
+
+        // --- SISTEMA BASE ---
+        function updateUI() {
+            document.getElementById('hp-display').innerText = `HP: ${"❤️".repeat(hp)}${shield ? "🛡️" : ""}`;
+            document.getElementById('coins-display').innerText = `🪙 ${coins}`;
+            document.getElementById('level-display').innerText = `LVL: ${currentLevelIdx + 1}`;
+        }
+
+        // Modificata per accettare un prefisso HTML per gli eventi!
+        function typeDialogue(text, prefixHTML = "") {
+            const db = document.getElementById('dialogue-box');
+            db.innerHTML = prefixHTML + "<em>Maestro: </em>";
+            let i = 0;
+            function type() { 
+                if (i < text.length) { 
+                    db.innerHTML += text.charAt(i); i++; setTimeout(type, 20); 
+                } 
+            }
+            type();
+        }
+
+        function switchScreen(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+        }
+
+        function takeDamage() {
+            if(shield) {
+                shield = false; typeDialogue("<span class='damage-text'>Lo scudo ha assorbito l'errore!</span>");
+            } else {
+                hp--; document.getElementById('game-window').classList.add('shake');
+                setTimeout(() => document.getElementById('game-window').classList.remove('shake'), 400);
+            }
+            updateUI();
+            if(hp <= 0) setTimeout(() => { switchScreen('screen-end'); document.getElementById('end-title').innerText = "Bancarotta! Game Over"; }, 500);
+        }
+
+        // --- NEGOZIO E FLUSSO ---
+        function startGame() {
+            hp = 3; coins = 0; shield = false; currentLevelIdx = 0; updateUI();
+            loadCurrentLevel();
+        }
+
+        function openShop() {
+            switchScreen('screen-shop');
+            typeDialogue("Spendi bene le tue monete prima della prossima sfida.");
+        }
+
+        function buyItem(type, cost) {
+            if(coins >= cost) {
+                if(type === 'hp' && hp < 5) { hp++; coins -= cost; typeDialogue("Salute recuperata!"); }
+                else if(type === 'shield' && !shield) { shield = true; coins -= cost; typeDialogue("Scudo equipaggiato!"); }
+                else { typeDialogue("Non puoi usare questo oggetto ora."); return; }
+                updateUI();
+            } else { typeDialogue("<span class='damage-text'>Non hai abbastanza monete!</span>"); }
+        }
+
+        function loadCurrentLevel() {
+            if(currentLevelIdx >= gameData.length) {
+                switchScreen('screen-end');
+                document.getElementById('end-title').innerText = "VITTORIA TOTALE!";
+                document.getElementById('end-title').style.color = "var(--secondary)";
+                typeDialogue("Hai completato l'intero bilancio. Sei una leggenda!"); return;
+            }
+
+            // Clona profondamente i dati per non rovinare l'array originale con gli imprevisti
+            currentLevelData = JSON.parse(JSON.stringify(gameData[currentLevelIdx]));
+            
+            // --- SISTEMA IMPREVISTI (10% Probabilità) ---
+            let eventMessageHTML = "";
+            if (Math.random() <= 0.10) {
+                document.getElementById('game-window').classList.add('shake');
+                
+                if (currentLevelData.type === 'magazzino') {
+                    // Sventura Magazzino: Distrugge la scatola più vecchia
+                    let minV = Math.min(...currentLevelData.boxes.map(b => b.v));
+                    let targetIndex = currentLevelData.boxes.findIndex(b => b.v === minV);
+                    if(targetIndex !== -1) {
+                        currentLevelData.boxes[targetIndex].destroyed = true; // Flag per renderla inattiva visivamente
+                        if(currentLevelData.target > 1) currentLevelData.target--; // Riduce la missione di 1 per renderlo fattibile
+                        eventMessageHTML = "<span class='event-text'>🚨 IMPREVISTO! Il magazzino si è allagato! Hai perso il lotto più vecchio e l'ordine è cambiato!</span><br>";
+                    }
+                } else if (currentLevelData.type === 'boss') {
+                    // Sventura Boss: Multa della finanza
+                    let multa = 20;
+                    if(coins >= multa) {
+                        coins -= multa;
+                        eventMessageHTML = `<span class='event-text'>🚨 IMPREVISTO! Ispezione della Finanza a sorpresa! Paghi una sanzione di ${multa} monete.</span><br>`;
+                    } else {
+                        hp--; // Se non ha soldi, prende un danno fisico
+                        eventMessageHTML = `<span class='event-text'>🚨 IMPREVISTO! Ispezione! Non avendo soldi per la multa, hai perso 1 HP per lo stress!</span><br>`;
+                        if(hp <= 0) setTimeout(() => { switchScreen('screen-end'); document.getElementById('end-title').innerText = "Arrestato! Game Over"; }, 1000);
+                    }
+                }
+            }
+
+            updateUI();
+            
+            if(currentLevelData.type === 'magazzino') setupMagazzino(eventMessageHTML);
+            else if(currentLevelData.type === 'boss') setupBoss(eventMessageHTML);
+        }
+
+        function levelComplete(reward) {
+            coins += reward; updateUI(); currentLevelIdx++;
+            typeDialogue(`Livello Superato! Ottieni ${reward} monete.`);
+            setTimeout(openShop, 2000);
+        }
+
+        // --- LOGICA MAGAZZINO ---
+        function setupMagazzino(eventMessageHTML = "") {
+            switchScreen('screen-magazzino');
+            document.getElementById('mag-title').innerText = `Magazzino - ${currentLevelData.method}`;
+            
+            typeDialogue(currentLevelData.dialogue, eventMessageHTML);
+            currentMethod = currentLevelData.method; targetToSell = currentLevelData.target;
+            
+            const shelf = document.getElementById('shelf'); shelf.innerHTML = '';
+            currentLevelData.boxes.forEach(b => {
+                const box = document.createElement('div'); 
+                box.dataset.age = b.v;
+                
+                // Se la scatola è stata distrutta dall'imprevisto
+                if(b.destroyed) {
+                    box.className = `box destroyed`;
+                    box.innerHTML = `❌<div class="box-label">Allagato</div>`;
+                } else {
+                    box.className = `box ${b.c}`; 
+                    box.innerHTML = `${b.p}<div class="box-label">Lotto ${b.v}</div>`;
+                    box.onclick = () => handleBoxClick(box);
+                }
+                shelf.appendChild(box);
+            });
+        }
+
+        function handleBoxClick(box) {
+            if (box.classList.contains('sold') || box.classList.contains('destroyed')) return;
+            const boxes = Array.from(document.querySelectorAll('.box:not(.sold):not(.destroyed)'));
+            const minAge = Math.min(...boxes.map(b => parseInt(b.dataset.age)));
+            const maxAge = Math.max(...boxes.map(b => parseInt(b.dataset.age)));
+            
+            let correct = (currentMethod === "FIFO" && parseInt(box.dataset.age) === minAge) || (currentMethod === "LIFO" && parseInt(box.dataset.age) === maxAge);
+
+            if(correct) {
+                box.classList.add('sold'); targetToSell--;
+                if(targetToSell === 0) levelComplete(10);
+                else typeDialogue(`Giusto! Ne mancano ${targetToSell}.`);
+            } else {
+                typeDialogue("<span class='damage-text'>Logica errata! Inventario sballato.</span>"); takeDamage();
+            }
+        }
+
+        // --- LOGICA BOSS P.D. ---
+        function setupBoss(eventMessageHTML = "") {
+            switchScreen('screen-boss'); 
+            
+            pdRegistro = { dare: [], avere: [] }; 
+            selectedAccount = null;
+            document.getElementById('col-dare').innerHTML = '<div class="pd-title dare-title">DARE</div>';
+            document.getElementById('col-avere').innerHTML = '<div class="pd-title avere-title">AVERE</div>';
+
+            document.getElementById('boss-title').innerText = currentLevelData.title;
+            typeDialogue(currentLevelData.dialogue, eventMessageHTML);
+            
+            const pool = document.getElementById('account-pool'); 
+            pool.innerHTML = '';
+            currentLevelData.pool.forEach(c => {
+                const btn = document.createElement('div'); 
+                btn.className = 'account-btn';
+                btn.innerText = `${c.n} (${c.v}€)`;
+                btn.onclick = () => {
+                    document.querySelectorAll('.account-btn').forEach(b => b.classList.remove('selected'));
+                    btn.classList.add('selected'); 
+                    selectedAccount = { elem: btn, nome: c.n };
+                };
+                pool.appendChild(btn);
+            });
+        }
+
+        function placeAccount(col) {
+            if (!selectedAccount) return;
+            const div = document.createElement('div'); div.className = 'account-btn';
+            div.style.borderColor = col === 'dare' ? 'var(--primary)' : 'var(--secondary)';
+            div.innerText = selectedAccount.elem.innerText;
+            document.getElementById(`col-${col}`).appendChild(div);
+            
+            pdRegistro[col].push(selectedAccount.nome);
+            selectedAccount.elem.remove(); selectedAccount = null;
+        }
+
+        function resetPD() {
+            if(currentLevelData && currentLevelData.type === 'boss') {
+                setupBoss(); 
+            }
+        }
+
+        function checkBoss() {
+            const checkArrays = (arr1, arr2) => arr1.length === arr2.length && arr1.every(v => arr2.includes(v));
+            
+            if(checkArrays(pdRegistro.dare, currentLevelData.solDare) && checkArrays(pdRegistro.avere, currentLevelData.solAvere)) {
+                levelComplete(50);
+            } else {
+                typeDialogue("<span class='damage-text'>Sbilancio! La Guardia di Finanza non approva.</span>");
+                takeDamage();
+                if(hp > 0) resetPD();
+            }
+        }
+    </script>
+</body>
+</html>
